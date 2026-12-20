@@ -67,7 +67,7 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
 
   ios:
-    name: Check iOS Build
+    name: Build Unsigned iOS IPA
     runs-on: macos-latest
 
     steps:
@@ -78,6 +78,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Setup Xcode
+        run: xcodebuild -version
 
       - name: Check game files
         run: test -f www/index.html
@@ -91,13 +94,27 @@ jobs:
       - name: Sync iOS
         run: npx cap sync ios
 
-      - name: Build iOS Simulator
+      - name: Build unsigned iOS app
         run: |
           xcodebuild \
             -workspace ios/App/App.xcworkspace \
             -scheme App \
-            -sdk iphonesimulator \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Thien.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/Thien.xcarchive/Products/Applications/App.app build/ipa/Payload/
+          cd build/ipa
+          zip -r Thien-iOS-Unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thien-iOS-IPA
+          path: build/ipa/Thien-iOS-Unsigned.ipa
